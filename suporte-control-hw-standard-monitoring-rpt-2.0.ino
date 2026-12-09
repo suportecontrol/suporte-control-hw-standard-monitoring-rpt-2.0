@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <Adafruit_ADS1X15.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -165,6 +166,7 @@ static const uint32_t IDLE_SLICE = 10;    // ms (yield cooperativo)
 
 unsigned long lastPingSuccessMillis;
 
+float read4a20mASensor(float maxValue);
 void saveRebootType( int type );
 void saveHydrometer(float _current_hydrometer, bool _toReset);
 void hydrometer(void* arg);
@@ -342,6 +344,18 @@ NimBLEServer* pServer;
 static bool g_fwInProgress = false;
 static size_t g_fwWritten = 0;
 
+/*****************************************************************************************/
+
+Adafruit_ADS1115 _SENSOR_4_20;
+
+constexpr uint8_t ADS_ADDR = 0x48;             // ADDR = GND
+constexpr uint8_t ADC_CH = 0;                  // AIN0
+constexpr float R_SHUNT_OHMS = 100.0f;         // R27 = 100 Ω
+constexpr int N_AVG = 10;
+float rb[N_AVG];
+int rp = 0;
+bool rfull = false;
+
 /************************FIRMWARE*********************************************************/
 
 #define HYDRO_WINDOW_MS     5000
@@ -354,7 +368,7 @@ uint16_t _HYDRO_TAIL = 0;
 String pathHTTPClient = "http://200.98.80.39:3000/";  //PRODUÇÃO
 //String pathHTTPClient = "http://localhost:3000/"; //DESENVOLVIMENTO LOCAL
 
-#define FIRMWARE_VERSION "2.1.3"
+#define FIRMWARE_VERSION "2.1.4"
 const char FIRMWARE_VERSION_DATA[] = "SC-FW-VERSION:" FIRMWARE_VERSION;
 
 String _MODEL = "RPT";
@@ -394,6 +408,10 @@ int _COUNT_ATTEMPTS_RPT_CHANNEL = 0;
 
 bool _SET_RESET_RPT = false;
 int _COUNT_ATTEMPTS_RESET_RPT = 0;
+
+float _CURRENT_READ_4_20_MA_SENSOR = 0.0;
+float _LAST_READ_4_20_MA_SENSOR = 0.0;
+
 /******************************************************************************************/
 
 bool _ENERGIZED_MODULE = true;
@@ -2405,6 +2423,8 @@ void sendE32() {
     message += String(_CURRENT_HYDROMETER, 2);
     message += ",";
     message += String(_CURRENT_HYDROMETER_FLOW, 2);
+    message += ",";
+    message += String(_CURRENT_READ_4_20_MA_SENSOR, 2);
 
     if ( _REBOOT_TYPE_SEND == true ) {
       message += ",";
@@ -2616,6 +2636,68 @@ void hydrometer(void* arg) {
   }
 }
 
+float read4a20mASensor(float maxValue) {
+
+  if (true) {
+
+    int16_t raw = _SENSOR_4_20.readADC_SingleEnded(ADC_CH);
+    float v = _SENSOR_4_20.computeVolts(raw);
+    float mA = (v / R_SHUNT_OHMS) * 1000.0f;
+    
+    // Filtro de média móvel
+    rb[rp] = mA;
+    rp = (rp + 1) % N_AVG;
+    
+    if (rp == 0) {
+      rfull = true;
+    }
+
+    float s = 0.0f;
+    int n = rfull ? N_AVG : rp;
+    
+    if (n == 0) {
+      n = 1;
+    }
+    
+    for (int i = 0; i < n; i++) {
+      s += rb[i];
+    }
+    
+    mA = s / n;
+
+    // Falha de circuito aberto
+    bool faultOpen = (mA < 3.0f);
+
+    // Corrente acima do limite esperado
+    bool faultOver = (mA > 21.0f);
+
+    // Conversão de 4-20 mA para 0-maxValue
+    float value = ((mA - 4.0f) * maxValue) / 16.0f;
+
+    // Limita o valor entre 0 e o máximo configurado
+    if (value < 0.0f) {
+      value = 0.0f;
+    }
+
+    if (value > maxValue) {
+      value = maxValue;
+    }
+
+    if (faultOpen) {
+      return -2.0f;
+    } 
+    else if (faultOver) {
+      return -1.0f;
+    } 
+    else {
+      return value;
+    }
+    
+  }
+
+  return -3.0f;
+}
+
 void setup() {
 
   pinInit();
@@ -2674,6 +2756,10 @@ void loop() {
     if (timeFailure()) {
       updateIDevice("d");
     }
+
+    /******************************************************************/
+    _CURRENT_READ_4_20_MA_SENSOR = read4a20mASensor(5.0f);
+    /******************************************************************/
 
     previousMillis = currentMillis;
   }
