@@ -166,7 +166,7 @@ static const uint32_t IDLE_SLICE = 10;    // ms (yield cooperativo)
 
 unsigned long lastPingSuccessMillis;
 
-float read4a20mASensor(float maxValue);
+int16_t read4a20mASensor();
 void saveRebootType( int type );
 void saveHydrometer(float _current_hydrometer, bool _toReset);
 void hydrometer(void* arg);
@@ -409,8 +409,7 @@ int _COUNT_ATTEMPTS_RPT_CHANNEL = 0;
 bool _SET_RESET_RPT = false;
 int _COUNT_ATTEMPTS_RESET_RPT = 0;
 
-float _CURRENT_READ_4_20_MA_SENSOR = 0.0;
-float _LAST_READ_4_20_MA_SENSOR = 0.0;
+int16_t _CURRENT_READ_4_20_MA_SENSOR = 0;
 
 /******************************************************************************************/
 
@@ -2424,7 +2423,7 @@ void sendE32() {
     message += ",";
     message += String(_CURRENT_HYDROMETER_FLOW, 2);
     message += ",";
-    message += String(_CURRENT_READ_4_20_MA_SENSOR, 2);
+    message += String(_CURRENT_READ_4_20_MA_SENSOR);
 
     if ( _REBOOT_TYPE_SEND == true ) {
       message += ",";
@@ -2636,11 +2635,12 @@ void hydrometer(void* arg) {
   }
 }
 
-float read4a20mASensor(float maxValue) {
+int16_t read4a20mASensor() {
 
-  if (true) {
+  //if (true) {
 
     int16_t raw = _SENSOR_4_20.readADC_SingleEnded(ADC_CH);
+    /*
     float v = _SENSOR_4_20.computeVolts(raw);
     float mA = (v / R_SHUNT_OHMS) * 1000.0f;
     
@@ -2692,10 +2692,10 @@ float read4a20mASensor(float maxValue) {
     else {
       return value;
     }
-    
-  }
+    */
+  //}
 
-  return -3.0f;
+  return raw;//-3.0f;
 }
 
 void setup() {
@@ -2758,7 +2758,7 @@ void loop() {
     }
 
     /******************************************************************/
-    _CURRENT_READ_4_20_MA_SENSOR = read4a20mASensor(5.0f);
+    _CURRENT_READ_4_20_MA_SENSOR = read4a20mASensor();
     /******************************************************************/
 
     previousMillis = currentMillis;
