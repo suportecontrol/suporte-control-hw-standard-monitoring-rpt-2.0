@@ -368,7 +368,7 @@ uint16_t _HYDRO_TAIL = 0;
 String pathHTTPClient = "http://200.98.80.39:3000/";  //PRODUÇÃO
 //String pathHTTPClient = "http://localhost:3000/"; //DESENVOLVIMENTO LOCAL
 
-#define FIRMWARE_VERSION "2.1.20P"
+#define FIRMWARE_VERSION "2.1.21"
 const char FIRMWARE_VERSION_DATA[] = "SC-FW-VERSION:" FIRMWARE_VERSION;
 
 String _MODEL = "RPT";
