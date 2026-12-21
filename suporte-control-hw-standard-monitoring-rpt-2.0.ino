@@ -368,7 +368,7 @@ uint16_t _HYDRO_TAIL = 0;
 String pathHTTPClient = "http://200.98.80.39:3000/";  //PRODUÇÃO
 //String pathHTTPClient = "http://localhost:3000/"; //DESENVOLVIMENTO LOCAL
 
-#define FIRMWARE_VERSION "2.1.21"
+#define FIRMWARE_VERSION "2.1.23"
 const char FIRMWARE_VERSION_DATA[] = "SC-FW-VERSION:" FIRMWARE_VERSION;
 
 String _MODEL = "RPT";
@@ -2074,6 +2074,12 @@ void pinInit() {
     _BIT_OUT[i] = 0;
     _BIT_IN[i] = 0;
   }
+
+  if (!_SENSOR_4_20.begin(ADS_ADDR)) {
+    while (true) delay(10);
+  }
+
+  _SENSOR_4_20.setGain(GAIN_ONE);
 
   // cria mutex para proteger I2C/MCP durante escritas/verificações
   mcpLock = xSemaphoreCreateMutex();
